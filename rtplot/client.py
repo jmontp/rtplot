@@ -584,8 +584,8 @@ def send_array(A, flags=0, copy=True, track=False):
 
     _publish_ui_if_due()
 
-    #Send category
-    socket.send_string(SENDING_DATA)
+    #Send category; one multipart message so PUB delivers or drops it whole
+    socket.send_string(SENDING_DATA, flags | zmq.SNDMORE)
     #Send json description
     socket.send_json(md, flags | zmq.SNDMORE)
     #Send array
@@ -747,7 +747,7 @@ def _send_initialize_with_handshake(cfg, timeout):
     global _control_button_events
 
     def _send_once():
-        socket.send_string(SENDING_PLOT_UPDATE)
+        socket.send_string(SENDING_PLOT_UPDATE, zmq.SNDMORE)
         socket.send_json(_wire_config(cfg))
 
     _send_once()
@@ -1085,9 +1085,9 @@ def poll_controls():
             _control_values[event.get("id")] = str(event.get("value", ""))
         elif evtype == "resend_config":
             if plot_desc_dict is not None:
-                socket.send_string(SENDING_PLOT_UPDATE)
                 _control_button_events = []
                 _grid_requests = []
+                socket.send_string(SENDING_PLOT_UPDATE, zmq.SNDMORE)
                 socket.send_json(_wire_config(plot_desc_dict))
                 # Surface a one-line confirmation so the user can see in
                 # their script log that the recovery handshake worked.

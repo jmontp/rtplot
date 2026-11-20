@@ -1208,7 +1208,31 @@ async def record_data_activity(tab, now):
 
 
 async def zmq_receiver(tab: Tab):
-    """Drain ``tab.data_sock`` as fast as possible into ``tab.buffer``."""
+    """Drain ``tab.data_sock`` for the tab's lifetime.
+
+    Older clients send a category and its payload as separate messages. A
+    sender killed between them, or a PUB queue dropping one at its high-water
+    mark, leaves the next sender's message where the payload belongs. One such
+    message must not end this task: nothing else reads the socket, so the source
+    would stay "disconnected" and every later config would go unacknowledged.
+    """
+    while True:
+        try:
+            await _receive_messages(tab)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{tab.id}] Dropped a malformed message ({type(exc).__name__}: {exc}); resynchronizing")
+            sock = tab.data_sock
+            try:
+                while sock is not None and sock.getsockopt(zmq.RCVMORE):
+                    await sock.recv()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+async def _receive_messages(tab: Tab):
+    """Decode category-prefixed messages from ``tab.data_sock`` into the tab."""
     while True:
         sock = tab.data_sock
         if sock is None:

@@ -1862,6 +1862,32 @@ class TestBindFailureRecovery(unittest.TestCase):
         asyncio.run(asyncio.wait_for(go(), timeout=15))
 
 
+class TestReceiverSurvivesOrphanedFrames(_ServerTest):
+    """A category whose payload never arrived must not stop the receiver.
+
+    Older clients send the category and payload as separate messages, so a
+    sender killed between them (or a PUB queue drop) leaves the next sender's
+    category where the array metadata belongs. Before the fix this ended the
+    receiver task: the source stayed "disconnected" and no later config was
+    ever acknowledged.
+    """
+
+    def test_config_is_acknowledged_after_orphaned_data_category(self):
+        zc = ZmqTestClient()
+        try:
+            zc.pub.send_string("1")              # orphaned data category
+            zc.pub.send_string("0")              # read where the metadata belongs
+            zc.pub.send(b"\xff\x00 not json")    # and a binary frame as a category
+            zc.send_config(OrderedDict([("p0", {"names": ["x"], "xrange": 100})]))
+            deadline, found = time.time() + 4.0, False
+            while time.time() < deadline and not found:
+                ev = zc.poll_one(timeout=0.5)
+                found = bool(ev) and ev.get("type") == "config_ack"
+            self.assertTrue(found, "receiver stopped after an orphaned category frame")
+        finally:
+            zc.close()
+
+
 class TestInitializePlotsHandshake(_ServerTest):
     """initialize_plots() should block until the server acks the config.
 
