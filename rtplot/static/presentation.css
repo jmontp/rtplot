@@ -72,7 +72,7 @@ button, input, select, textarea { font: inherit; }
 .ctrl-btn { min-height: 44px; font-size: 15px; padding: 8px 14px; white-space: normal; overflow-wrap: anywhere; }
 .ctrl-btn:disabled, .ctrl-nudgebtn:disabled { color: #616b75; background: #eff1f3; border-color: #b6c0c9; cursor: default; }
 .ctrl-val, .ctrl-textval { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.ctrl-textval { font-size: 15px; }
+.ctrl-textval { font-size: 15px; white-space: pre-line; }   /* multi-line text displays keep their lines */
 .ctrl-reason { color: #7d3217; line-height: 1.4; }
 .ctrl-busy, .ctrl-selected { color: #245779; }
 .ctrl-item[data-appearance=help] { flex: 1 1 100%; }
